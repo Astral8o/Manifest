@@ -257,7 +257,7 @@ export function Home() {
         const bizCount = new Set(deals.map((d) => d.biz)).size;
         return (
           <RowSection key={k} title={CATS[k].label} color={CATS[k].color}
-            sub={`${deals.length} ${deals.length === 1 ? 'deal' : 'deals'} · ${bizCount} ${bizCount === 1 ? 'store' : 'stores'}`}
+            sub={k === 'abroad' ? `Online deals worth shipping to T&T. Prices in US$, before skybox and duty.` : `${deals.length} ${deals.length === 1 ? 'deal' : 'deals'} · ${bizCount} ${bizCount === 1 ? 'store' : 'stores'}`}
             deals={deals} onAll={b({ cat: k })} min={1} />
         );
       })}

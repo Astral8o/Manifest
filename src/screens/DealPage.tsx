@@ -84,7 +84,7 @@ export function DealPage() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, borderTop: `2px solid ${INK}`, paddingTop: 14 }}>
                 {deal.validity && (deal.eventDate ? <Meta label="When" value={deal.validity} /> : <Meta label="Valid" value={deal.validity} sub={deal.endsLabel} />)}
-                <Meta label="Where" value={deal.area} sub={deal.region === 'Islandwide' ? undefined : deal.region} />
+                <Meta label="Where" value={deal.area} sub={deal.region === 'Islandwide' || deal.region === 'Online' ? undefined : deal.region} />
                 <Meta label="Get it by" value={dealFacts(deal).slice(-1)[0]} />
               </div>
             </div>
@@ -131,7 +131,7 @@ export function DealPage() {
             </ul>
           </div>
           <div style={{ ...panel, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            {deal.region !== 'Islandwide' && <div className="mono" style={{ height: 130, backgroundColor: '#E9DFC9', backgroundImage: 'repeating-linear-gradient(45deg,rgba(20,18,16,.07) 0 8px,transparent 8px 16px)', borderBottom: `2px solid ${INK}`, display: 'grid', placeItems: 'center', fontSize: 11, letterSpacing: '.06em' }}>map · {deal.area}</div>}
+            {deal.region !== 'Islandwide' && deal.region !== 'Online' && <div className="mono" style={{ height: 130, backgroundColor: '#E9DFC9', backgroundImage: 'repeating-linear-gradient(45deg,rgba(20,18,16,.07) 0 8px,transparent 8px 16px)', borderBottom: `2px solid ${INK}`, display: 'grid', placeItems: 'center', fontSize: 11, letterSpacing: '.06em' }}>map · {deal.area}</div>}
             <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <h3 className="display" style={{ fontSize: 28 }}>{deal.biz}</h3>
               <span style={{ fontSize: 15 }}>{deal.address}</span>
