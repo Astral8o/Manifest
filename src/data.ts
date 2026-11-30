@@ -38,7 +38,7 @@ export const CATS: Record<CatKey, { label: string; color: string }> = {
   food: { label: 'Food & Drink', color: TOMATO },
   shopping: { label: 'Shopping', color: SUN },
   beauty: { label: 'Beauty & Wellness', color: PINK },
-  abroad: { label: 'Shop Abroad', color: SKY },
+  abroad: { label: 'Overseas Deals', color: SKY },
   events: { label: 'Events', color: LILAC },
   experiences: { label: 'Experiences', color: LIME },
 };
@@ -672,7 +672,7 @@ const EVENTS = [
 ];
 
 
-// ---------- Shop Abroad: overseas online deals worth shipping to T&T ----------
+// ---------- Overseas Deals: overseas online deals worth shipping to T&T ----------
 // Prices in US$, before skybox freight, duty and VAT. Checked Cyber Monday, 30 Nov 2026.
 const CYBER = new Date(2026, 10, 30);
 const TODAY_ONLY = new Date(2026, 10, 30);
