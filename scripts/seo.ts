@@ -42,7 +42,7 @@ function eventLd(d: Deal) {
     organizer: { '@type': 'Organization', name: d.biz, url: orgUrl },
     performer: performers.length === 1 ? performers[0] : performers,
     offers: {
-      '@type': 'Offer', url: d.url ?? `${SITE}/deal/${d.id}`, priceCurrency: 'TTD', ...(hasPrice ? { price: String(d.price) } : {}),
+      '@type': 'Offer', url: d.url ?? `${SITE}/deal/${d.id}`, priceCurrency: d.currency ?? 'TTD', ...(hasPrice ? { price: String(d.price) } : {}),
       availability: 'https://schema.org/InStock', validFrom: iso(listed),
     },
   };

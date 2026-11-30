@@ -33,11 +33,12 @@ export const LIME = '#C6E83C';
 export const SKY = '#7CC6F2';
 export const ORANGE = '#FF8A3D';
 
-export type CatKey = 'food' | 'shopping' | 'beauty' | 'events' | 'experiences';
+export type CatKey = 'food' | 'shopping' | 'beauty' | 'abroad' | 'events' | 'experiences';
 export const CATS: Record<CatKey, { label: string; color: string }> = {
   food: { label: 'Food & Drink', color: TOMATO },
   shopping: { label: 'Shopping', color: SUN },
   beauty: { label: 'Beauty & Wellness', color: PINK },
+  abroad: { label: 'Shop Abroad', color: SKY },
   events: { label: 'Events', color: LILAC },
   experiences: { label: 'Experiences', color: LIME },
 };
@@ -67,6 +68,8 @@ export interface Deal {
   /** For events and experiences: the day it happens (and the last day, if it runs longer). */
   eventDate?: Date;
   eventEnd?: Date;
+  /** 'USD' for overseas online stores; everything else is TT$. */
+  currency?: 'USD';
   /** Free-text time, e.g. '7pm' or 'Boards 3pm · Sails 4pm'. */
   eventTime?: string;
   /** Who performs, for search engines (comma-separated). */
@@ -262,6 +265,7 @@ const SACHA: SachaRow[] = [
   ['SAC-003', 'Three Mini Lip Velvets', 100, 0, 'Three mini Sacha lip velvets.', 86],
   ['SAC-004', 'Setting Powder', 94.5, 105, 'Sacha setting powder.', 84],
 ];
+const usd = (n: number) => 'US$' + n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 const money = (n: number) => 'TT$' + n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 const SACHA_DEALS: Deal[] = SACHA.map(([code, title, price, was, description, hot]) => {
   const added = daysSince(SACHA_CHECKED);
@@ -302,13 +306,14 @@ interface DealInput {
   /** Price in TTD; omit for percent-off sales or events and give `priceLabel` instead. */
   price?: number; was?: number; priceLabel?: string; pct?: number;
   region: DealRegion; area: string; address: string; getIt: string; format: Format; action?: Action;
-  checked: Date; start?: Date; end?: Date; time?: string; performer?: string; hot: number; tags?: string[]; promo?: string;
+  checked: Date; start?: Date; end?: Date; time?: string; performer?: string; currency?: 'USD'; hot: number; tags?: string[]; promo?: string;
   claimSteps: string[]; terms: string[]; hours?: string; image?: string; imageRatio?: string; featured?: boolean;
   /** Held back until a photo or the details are confirmed. */
   live: boolean;
 }
 
 function makeDeal(o: DealInput): Deal & { live: boolean } {
+  const cur = o.currency === 'USD' ? usd : money;
   const added = daysSince(o.checked);
   const startsIn = o.start ? Math.round((+o.start - +TODAY) / DAY) : 0;
   const daysLeft = o.end ? Math.round((+o.end - +TODAY) / DAY) : Infinity;
@@ -326,8 +331,8 @@ function makeDeal(o: DealInput): Deal & { live: boolean } {
     action: o.action ?? 'Get Deal', format: o.format, img: o.title.toLowerCase(), tags: [...(o.tags ?? []), ...(hasPrice && o.price! <= 100 ? ['budget'] : [])],
     hot: o.hot, featured: o.featured ?? false, blurb: o.blurb, when: o.getIt, added, daysLeft, startsIn, pct,
     catLabel: CATS[o.cat].label, color: CATS[o.cat].color,
-    priceLabel: o.priceLabel ?? (hasPrice ? (o.price === 0 ? 'FREE' : money(o.price!)) : ''), wasLabel: was ? money(was) : '',
-    saveLabel: hasPrice && was ? `Save ${money(was - o.price!)} (${pct}%)` : '',
+    priceLabel: o.priceLabel ?? (hasPrice ? (o.price === 0 ? 'FREE' : cur(o.price!)) : ''), wasLabel: was ? cur(was) : '',
+    saveLabel: hasPrice && was ? `Save ${cur(was - o.price!)} (${pct}%)` : '',
     endsLabel: isEvent ? eventWhen : startsIn > 0 ? `Starts ${fmtDay(o.start!)}` : !o.end ? '' : daysLeft <= 0 ? 'Ends today' : daysLeft === 1 ? 'Ends tomorrow' : daysLeft <= 7 ? `Ends in ${daysLeft} days` : `Valid until ${fmt(o.end)}`,
     endsShort: daysLeft <= 0 ? 'ENDS TODAY' : daysLeft === 1 ? 'ENDS TOMORROW' : `${daysLeft} DAYS LEFT`,
     endingSoon: !isEvent && !!o.end && startsIn <= 0 && daysLeft <= 3, isNew: !isEvent && added <= 2, addedLabel: addedLabelFor(added),
@@ -337,7 +342,7 @@ function makeDeal(o: DealInput): Deal & { live: boolean } {
     claimSteps: o.claimSteps, terms: o.terms, hours: o.hours ?? '', code: o.id, demo: false,
     image: o.image, imageRatio: o.imageRatio, url: o.url, promo: o.promo, getIt: o.getIt,
     priceIsPercent: !hasPrice, live: o.live,
-    eventDate: isEvent ? o.start : undefined, eventEnd: isEvent ? o.end ?? o.start : undefined, eventTime: isEvent ? o.time : undefined, performer: o.performer,
+    eventDate: isEvent ? o.start : undefined, eventEnd: isEvent ? o.end ?? o.start : undefined, eventTime: isEvent ? o.time : undefined, performer: o.performer, currency: o.currency,
   };
 }
 
@@ -666,8 +671,51 @@ const EVENTS = [
     terms: ['TT$250. Also on sale at all Cache outlets.'] }),
 ];
 
+
+// ---------- Shop Abroad: overseas online deals worth shipping to T&T ----------
+// Prices in US$, before skybox freight, duty and VAT. Checked Cyber Monday, 30 Nov 2026.
+const CYBER = new Date(2026, 10, 30);
+const TODAY_ONLY = new Date(2026, 10, 30);
+const CYBER_END = new Date(2026, 11, 1);
+const SKYBOX = 'Ship it with your skybox. Add freight, duty and VAT to the price.';
+interface AbroadInput { id: string; biz: string; title: string; blurb: string; url: string; destShort: string; img: string;
+  price?: number; was?: number; priceLabel?: string; pct?: number; end: Date; ship: 'skybox' | 'direct' | 'either'; promo?: string; terms?: string[]; hot?: number; }
+const shipText = { skybox: 'Skybox', direct: 'Ships to T&T', either: 'Ships to T&T or skybox' } as const;
+const shipNote = {
+  skybox: SKYBOX,
+  direct: 'Ships straight to T&T. Duty may be charged on delivery.',
+  either: 'Eligible items ship straight to T&T with shipping and import fees shown at checkout; or use your skybox.',
+} as const;
+const ab = (o: AbroadInput) => makeDeal({
+  id: o.id, biz: o.biz, title: o.title, cat: 'abroad', blurb: o.blurb, url: o.url, destShort: o.destShort,
+  price: o.price, was: o.was, priceLabel: o.priceLabel, pct: o.pct, currency: 'USD', promo: o.promo,
+  region: 'Online', area: 'Online · ships from the US', address: 'Online store in the US.', getIt: shipText[o.ship], format: 'Online',
+  checked: CYBER, end: o.end, hot: o.hot ?? 60, image: `/deals/abroad/${o.img}.webp`,
+  claimSteps: [`Tap “Get Deal” to open ${o.destShort}.`, o.ship === 'direct' ? 'Order and pay on the store’s site; it ships to T&T.' : 'Check out using your skybox US address, or ship direct where offered.', 'Prices change fast, so confirm the price before you pay.'],
+  terms: ['Prices in US$, before freight, duty and VAT.', shipNote[o.ship], ...(o.terms ?? []), 'Checked on Cyber Monday, 30 November 2026.'],
+  live: true,
+});
+
+const ABROAD = [
+  ab({ id: 'fashionnova-pjs-slippers', biz: 'Fashion Nova', title: 'PJs and slippers for US$5 each', blurb: 'Pyjamas and slippers at US$5 each, today only.', price: 5, url: 'https://www.fashionnova.com', destShort: 'fashionnova.com', img: 'fashionnova-pjs', end: TODAY_ONLY, ship: 'skybox', promo: 'Today only', hot: 66, terms: ['Check at checkout whether it ships direct to T&T.'] }),
+  ab({ id: 'fashionnova-cyber-steals', biz: 'Fashion Nova', title: 'Cyber Monday steals from US$6', blurb: 'US$6 sweaters and dresses, US$10 jeans, US$12 matching sets, and 60–99% off the sale section.', price: 6, priceLabel: 'FROM US$6', url: 'https://www.fashionnova.com', destShort: 'fashionnova.com', img: 'fashionnova-steals', end: CYBER_END, ship: 'skybox', hot: 64 }),
+  ab({ id: 'oldnavy-cyber-50-60', biz: 'Old Navy', title: 'Old Navy: 50–60% off everything', blurb: '50–60% off everything, including new arrivals, plus an extra 20% off when you spend US$100. Online only.', priceLabel: 'UP TO 60% OFF', pct: 60, url: 'https://oldnavy.gap.com', destShort: 'oldnavy.com', img: 'oldnavy', end: CYBER_END, ship: 'skybox', hot: 62 }),
+  ab({ id: 'nike-cyber-extra-25', biz: 'Nike', title: 'Nike: up to 50% off, plus an extra 25% with code CYBER', blurb: 'Up to 50% off best sellers, plus an extra 25% off select styles with code CYBER. Some styles get an extra 30–40% off instead.', priceLabel: 'EXTRA 25% OFF', pct: 25, promo: 'Code CYBER', url: 'https://www.nike.com/w/cyber-monday-pqs2', destShort: 'nike.com', img: 'nike-cyber', end: CYBER_END, ship: 'skybox', hot: 68 }),
+  ab({ id: 'nike-zoom-vomero-5', biz: 'Nike', title: 'Nike Zoom Vomero 5 (women’s)', blurb: 'Zoom Vomero 5 for women at US$92.97, down from US$170. Code CYBER takes an extra 25% off.', price: 92.97, was: 170, url: 'https://www.nike.com/w/cyber-monday-pqs2', destShort: 'nike.com', img: 'nike-vomero', end: CYBER_END, ship: 'skybox', hot: 67 }),
+  ab({ id: 'shein-15-off-app', biz: 'SHEIN', title: 'SHEIN: 15% off in the app, no minimum', blurb: '15% off with no minimum spend in the app, free returns, and rotating flash-sale items.', priceLabel: '15% OFF', pct: 15, url: 'https://us.shein.com', destShort: 'shein.com', img: 'shein', end: new Date(2026, 11, 14), ship: 'direct', hot: 58, terms: ['Ships direct by DHL with customs paid on delivery, or use your skybox.'] }),
+  ab({ id: 'sephora-cyber-week-30', biz: 'Sephora', title: 'Sephora: 30% off NARS, Olaplex, Too Faced and more', blurb: '30% off Ariana Grande, Marc Jacobs Fragrances, NARS, Olaplex, Too Faced, select fragrances and Korean beauty. Today only.', priceLabel: '30% OFF', pct: 30, promo: 'Today only', url: 'https://www.sephora.com/beauty/cyber-week-deals', destShort: 'sephora.com', img: 'sephora', end: TODAY_ONLY, ship: 'skybox', hot: 69, terms: ['Fragrance may be restricted by air, so check with your courier.'] }),
+  ab({ id: 'bath-body-works-50', biz: 'Bath & Body Works', title: 'Bath & Body Works: 50% off the entire store', blurb: '50% off everything, free shipping on US$50, and a free US$40 gift set and tote with a US$40 purchase. Two days only.', priceLabel: '50% OFF', pct: 50, url: 'https://www.bathandbodyworks.com', destShort: 'bathandbodyworks.com', img: 'bbw', end: CYBER_END, ship: 'skybox', hot: 70, terms: ['Mists and candles may be restricted by air, so check with your courier.'] }),
+  ab({ id: 'amazon-macbook-air-m5', biz: 'Amazon', title: 'Apple MacBook Air M5 (13-inch)', blurb: 'MacBook Air M5, 13-inch, at US$999, down from US$1,299.', price: 999, was: 1299, url: 'https://www.amazon.com/deals', destShort: 'amazon.com', img: 'amazon-macbook', end: CYBER_END, ship: 'either', hot: 72 }),
+  ab({ id: 'amazon-apple-watch-12', biz: 'Amazon', title: 'Apple Watch Series 12', blurb: 'Apple Watch Series 12 at US$299, down from US$399.', price: 299, was: 399, url: 'https://www.amazon.com/deals', destShort: 'amazon.com', img: 'amazon-watch', end: CYBER_END, ship: 'either', hot: 66 }),
+  ab({ id: 'amazon-switch-2-mario-kart', biz: 'Amazon', title: 'Nintendo Switch 2 Mario Kart World bundle', blurb: 'Switch 2 with Mario Kart World for US$499. Today only.', price: 499, promo: 'Today only', url: 'https://www.amazon.com/deals', destShort: 'amazon.com', img: 'amazon-switch', end: TODAY_ONLY, ship: 'either', hot: 71 }),
+  ab({ id: 'amazon-fire-tv-stick-4k', biz: 'Amazon', title: 'Fire TV Stick 4K', blurb: 'Fire TV Stick 4K at US$19, down from US$59.', price: 19, was: 59, url: 'https://www.amazon.com/deals', destShort: 'amazon.com', img: 'amazon-firetv', end: CYBER_END, ship: 'either', hot: 65 }),
+  ab({ id: 'amazon-ninja-air-fryer-pro', biz: 'Amazon', title: 'Ninja Air Fryer Pro', blurb: 'Ninja Air Fryer Pro at US$78, down from US$129.', price: 78, was: 129, url: 'https://www.amazon.com/deals', destShort: 'amazon.com', img: 'amazon-airfryer', end: CYBER_END, ship: 'either', hot: 64 }),
+  ab({ id: 'amazon-nespresso-vertuo-pop', biz: 'Amazon', title: 'Nespresso Vertuo Pop+ Deluxe', blurb: 'Nespresso Vertuo Pop+ Deluxe at US$98, down from US$159.', price: 98, was: 159, url: 'https://www.amazon.com/deals', destShort: 'amazon.com', img: 'amazon-nespresso', end: CYBER_END, ship: 'either', hot: 60 }),
+  ab({ id: 'amazon-blink-mini-2k', biz: 'Amazon', title: 'Blink Mini 2K+ security camera', blurb: 'Blink Mini 2K+ indoor camera at US$15, down from US$39.', price: 15, was: 39, url: 'https://www.amazon.com/deals', destShort: 'amazon.com', img: 'amazon-blink', end: CYBER_END, ship: 'either', hot: 59 }),
+];
+
 /** Every live deal and event. They drop off automatically the day after they end. */
-export const DEALS: Deal[] = [...DOMINOS_DEALS, ...MARIOS_DEALS, ...KNJ_DEALS, ...SACHA_DEALS, ...NEW_DEALS, ...EVENTS].filter((d) => d.daysLeft >= 0);
+export const DEALS: Deal[] = [...DOMINOS_DEALS, ...MARIOS_DEALS, ...KNJ_DEALS, ...SACHA_DEALS, ...NEW_DEALS, ...ABROAD, ...EVENTS].filter((d) => d.daysLeft >= 0);
 
 // ---------- Business directory ----------
 
@@ -770,12 +818,12 @@ export const FILTER_KEYS = ['price', 'kind', 'size', 'format', 'biz', 'region', 
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 const PRICE: Record<string, (d: Deal) => boolean> = {
-  free: (d) => d.price === 0,
-  u50: (d) => d.price <= 50,
-  u100: (d) => d.price <= 100,
-  u200: (d) => d.price <= 200,
-  u500: (d) => d.price <= 500,
-  o200: (d) => d.price > 200,
+  free: (d) => d.price === 0 && !d.currency,
+  u50: (d) => !d.currency && d.price <= 50,
+  u100: (d) => !d.currency && d.price <= 100,
+  u200: (d) => !d.currency && d.price <= 200,
+  u500: (d) => !d.currency && d.price <= 500,
+  o200: (d) => !d.currency && d.price > 200,
 };
 
 /** Percent-off sales have no price, so they sort after priced deals either way. */
