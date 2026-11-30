@@ -678,7 +678,7 @@ const CYBER = new Date(2026, 10, 30);
 const TODAY_ONLY = new Date(2026, 10, 30);
 const CYBER_END = new Date(2026, 11, 1);
 const SKYBOX = 'Ship it with your skybox. Add freight, duty and VAT to the price.';
-interface AbroadInput { id: string; biz: string; title: string; blurb: string; url: string; destShort: string; img: string; imageRatio?: string; imageRatio?: string;
+interface AbroadInput { id: string; biz: string; title: string; blurb: string; url: string; destShort: string; img: string; imageRatio?: string;
   price?: number; was?: number; priceLabel?: string; pct?: number; end: Date; ship: 'skybox' | 'direct' | 'either'; promo?: string; terms?: string[]; hot?: number; }
 const shipText = { skybox: 'Skybox', direct: 'Ships to T&T', either: 'Ships to T&T or skybox' } as const;
 const shipNote = {
